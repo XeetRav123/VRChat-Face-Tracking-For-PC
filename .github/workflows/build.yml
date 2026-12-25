@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           if [ -z "$(find . -name xface.py)" ]; then
-            for z in $(find . -iname '*.zip'); do unzip -o "$z"; done
+            for z in $(find . -iname '*.zip'); do 7z x -y "$z"; done
           fi
           src=$(find . -name xface.py | head -n 1)
           if [ -z "$src" ]; then echo "xface.py не найден в репозитории:"; git ls-files; exit 1; fi
