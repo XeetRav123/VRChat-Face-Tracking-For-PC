@@ -1,0 +1,45 @@
+name: Build XFace exe
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Find project files
+        shell: bash
+        run: |
+          if [ -z "$(find . -name xface.py)" ]; then
+            for z in $(find . -iname '*.zip'); do unzip -o "$z"; done
+          fi
+          src=$(find . -name xface.py | head -n 1)
+          if [ -z "$src" ]; then echo "xface.py не найден в репозитории:"; git ls-files; exit 1; fi
+          dir=$(dirname "$src")
+          if [ ! -f "$dir/requirements.txt" ]; then echo "requirements.txt должен лежать рядом с xface.py:"; git ls-files; exit 1; fi
+          if [ "$dir" != "." ]; then cp "$dir/xface.py" "$dir/requirements.txt" .; fi
+      - name: Install libraries
+        run: pip install -r requirements.txt
+      - name: Download models
+        shell: bash
+        run: |
+          mkdir -p models
+          base=https://storage.googleapis.com/mediapipe-models
+          curl -fL -o models/face_landmarker.task $base/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+          curl -fL -o models/hand_landmarker.task $base/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      - name: Build exe
+        run: pyinstaller --noconfirm --onefile --windowed --name XFace --collect-all mediapipe --add-data "models;models" xface.py
+      - name: Check that the exe works
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\dist\XFace.exe -ArgumentList '--selftest' -Wait -PassThru
+          if (Test-Path selftest.log) { Get-Content selftest.log }
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v6
+        with:
+          name: XFace-windows
+          path: dist/XFace.exe
